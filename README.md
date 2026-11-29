@@ -116,3 +116,50 @@ This is a learning project, and I am improving it step by step. Things I plan to
 ## What I Learned
 
 I built this in stages: password hashing → Spring Security → JWT → role-based access → input validation → secrets management → brute-force protection → API documentation → deployment. Each stage was tested locally and then on the live cloud deployment.
+
+
+## Screenshots
+
+### API Documentation (Swagger UI)
+Swagger UI with the JWT **Authorize** button:
+
+![Swagger UI Overview](screenshots/swagger-overview.png)
+
+### Register
+**Successful registration (201 Created)**
+
+![Register Success](screenshots/register-success.png)
+
+**Duplicate username (409 Conflict)**
+
+![Register Duplicate](screenshots/register-duplicate.png)
+
+**Validation error: password too short (400 Bad Request)**
+
+![Register Validation](screenshots/register-validation.png)
+
+### Login
+**Successful login with JWT token (200 OK)**
+
+![Login Success](screenshots/login-success.png)
+
+**Invalid username or password (401 Unauthorized)**
+
+![Login Invalid](screenshots/login-invalid.png)
+
+**Account locked after 5 failed attempts (423 Locked)**
+
+![Login Locked](screenshots/login-locked.png)
+
+### Protected Routes
+**Profile without authentication (401 Unauthorized)**
+
+![Profile Unauthorized](screenshots/profile-unauthorized.png)
+
+**Profile with a valid token (200 OK)**
+
+![Profile Success](screenshots/profile-success.png)
+
+**Admin dashboard with a normal USER token (403 Forbidden)**
+
+![Admin Forbidden](screenshots/admin-forbidden.png)
