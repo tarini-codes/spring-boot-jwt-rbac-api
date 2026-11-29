@@ -1,132 +1,118 @@
-# Spring Boot Login Demo — Secure Authentication System
+# Spring Boot JWT RBAC API
 
-A production-pattern authentication and authorization system built with Spring Boot, featuring JWT-based stateless auth, role-based access control, and a full security hardening pipeline.
+A secure REST API built with **Spring Boot 4** and **Java 21**, featuring JWT authentication, role-based access control (RBAC), input validation and brute-force protection.
 
-🔗 **Live demo (Render):** https://spring-boot-login-demo.onrender.com  
+I started this as a basic login/register demo and improved it step by step into a security-focused backend. Every feature below is running in the live deployment.
+
+🔗 **Live demo:** https://spring-boot-login-demo.onrender.com
 📘 **API docs (Swagger UI):** https://spring-boot-login-demo.onrender.com/swagger-ui/index.html
 
-> **Note:** This is hosted on a free tier. If the app has been idle, the first request can take 1-2 minutes while the server wakes up. Please wait for the page to load.
-
----
+> **Note:** The app is hosted on a free tier. If it has been idle, the first request can take 1-2 minutes while the server wakes up. Please wait for the page to load.
 
 ## Features
 
-- **Password security** — BCrypt hashing; passwords are never stored or logged in plain text
-- **Spring Security** — endpoint-level access control with a custom `SecurityFilterChain`
-- **JWT authentication** — stateless, signed tokens issued on login; no server-side sessions (`SessionCreationPolicy.STATELESS`)
-- **Role-based authorization (RBAC)** — `USER` and `ADMIN` roles with route-level restrictions; roles are always server-assigned, never client-controlled
-- **Input validation** — request-level validation (`@Valid`, `@NotBlank`, `@Size`) with clean, structured error responses
-- **Centralized exception handling** — a global `@RestControllerAdvice` ensures no stack traces or internal details ever reach the client
-- **Brute-force protection** — accounts are temporarily locked (5 failed attempts → 5-minute lockout) to mitigate credential-stuffing attacks
-- **Externalized secrets** — database credentials and the JWT secret are environment-based, not hardcoded
-- **REST-compliant status codes** across every endpoint
-- **Interactive API docs** — OpenAPI/Swagger UI auto-generated from the codebase
+- **Password security:** passwords are hashed with BCrypt and never stored in plain text
+- **JWT authentication:** stateless signed tokens (valid for 1 hour), no server-side sessions
+- **Role-based access control:** `USER` and `ADMIN` roles; the role is always assigned by the server, so a user can never make themselves an admin
+- **Input validation:** username 3-20 characters (letters, numbers, underscore), password 8-72 characters, with clear error messages
+- **Safe login errors:** a wrong username and a wrong password return the same message, so attackers cannot find out which usernames exist
+- **Brute-force protection:** 5 failed logins lock the account for 5 minutes (thread-safe, clears automatically)
+- **Clean error handling:** a global exception handler returns consistent JSON errors (400, 401, 403, 404, 405, 409, 415, 423, 500) and never exposes stack traces
+- **Externalized secrets:** database credentials and the JWT secret come from environment variables, not from source code
+- **Swagger UI** with an "Authorize" button, so protected endpoints can be tested with a JWT directly in the browser
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Language | Java 21 |
-| Framework | Spring Boot 4.1.1 |
-| Security | Spring Security, JJWT (JSON Web Tokens) |
-| Persistence | Spring Data JPA + Hibernate |
+| Framework | Spring Boot 4 |
+| Security | Spring Security, JJWT |
+| Persistence | Spring Data JPA, Hibernate |
 | Database | PostgreSQL (Neon, cloud-hosted) |
-| Docs | springdoc-openapi (Swagger UI) |
-| Deployment | Render (Docker-based) |
-| Build | Maven |
+| API Docs | springdoc-openapi (Swagger UI) |
+| Deployment | Docker on Render |
+| Build tool | Maven |
 
 ## API Endpoints
 
-| Method | Endpoint | Access | Success | Failure Cases |
+| Method | Endpoint | Access | Success | Error cases |
 |---|---|---|---|---|
-| POST | `/api/register` | Public | `201 Created` | `409` username taken, `400` validation error |
-| POST | `/api/login` | Public | `200 OK` (returns JWT) | `401` wrong password, `404` user not found, `423` account locked |
-| GET | `/api/profile` | Authenticated | `200 OK` | `401` not authenticated |
-| GET | `/api/admin/dashboard` | `ADMIN` only | `200 OK` | `403` insufficient role |
+| POST | `/api/register` | Public | 201 Created | 409 username taken, 400 validation error |
+| POST | `/api/login` | Public | 200 OK (returns JWT) | 401 invalid username or password, 423 account locked, 400 validation error |
+| GET | `/api/profile` | Logged-in users | 200 OK | 401 not authenticated |
+| GET | `/api/admin/dashboard` | ADMIN only | 200 OK | 401 not authenticated, 403 insufficient role |
 
-Full interactive documentation, including request/response schemas, is available via [Swagger UI](https://spring-boot-login-demo.onrender.com/swagger-ui/index.html).
+## Try It in 1 Minute
 
-## Architecture Overview
+1. Open the [Swagger UI](https://spring-boot-login-demo.onrender.com/swagger-ui/index.html)
+2. Use **POST /api/register** to create a user
+3. Use **POST /api/login** and copy the `token` from the response
+4. Click **Authorize** (top right), paste the token and confirm
+5. Call **GET /api/profile** to see the protected endpoint work
+6. Call **GET /api/admin/dashboard** and you will get `403`, because a normal user does not have the ADMIN role
+
+## How It Works
 
 ```
-Client → JwtFilter → Spring Security Filter Chain → Controller
-                                                        ↓
-                                              GlobalExceptionHandler
-                                                        ↓
-                                                Clean JSON response
+Request → Spring Security Filter Chain (with JwtFilter) → Controller
+                                                              ↓
+                                                    GlobalExceptionHandler
+                                                              ↓
+                                                      Clean JSON response
 ```
 
-- `JwtFilter` intercepts every request, validates the token (if present), and populates the Spring Security context with the authenticated user's identity and role.
-- `SecurityConfig` defines which endpoints are public, which require authentication, and which require a specific role — and enforces a stateless session policy.
-- `LoginAttemptService` tracks failed login attempts in memory (`ConcurrentHashMap`) and temporarily locks an account after repeated failures; the lock clears itself automatically once the time window passes.
-- `GlobalExceptionHandler` intercepts validation errors and all other exceptions application-wide, converting them into consistent, client-safe JSON responses.
+- **JwtFilter** reads the `Authorization: Bearer <token>` header, validates the token and sets the user and role in the security context.
+- **SecurityConfig** decides which endpoints are public, which need login and which need the ADMIN role. It also keeps sessions stateless.
+- **JwtUtil** creates and parses signed tokens.
+- **LoginAttemptService** counts failed logins per username and locks the account temporarily after 5 failures.
+- **GlobalExceptionHandler** turns errors into consistent, client-safe JSON responses.
 
-## Project Structure Highlights
+## Project Structure
 
-- `AuthController.java` — REST endpoints for register, login, profile, and admin routes
-- `SecurityConfig.java` — Spring Security filter chain, stateless session policy, route authorization rules
-- `JwtFilter.java` / `JwtUtil.java` — JWT token generation, validation, and request filtering
-- `LoginAttemptService.java` — brute-force protection via failed-attempt tracking and temporary lockout
-- `GlobalExceptionHandler.java` — centralized validation and error handling
-- `Users.java` — user entity with a unique username constraint and a server-controlled role field
+```
+src/main/java/com/example/logindemo/
+├── config/        Security, JWT, lockout, OpenAPI, exception handling
+├── controller/    REST endpoints (AuthController)
+├── model/         Users entity, request DTOs with validation
+└── repository/    Spring Data JPA repository
+```
 
 ## Security Design Notes
 
-- **Secrets are never committed to source control.** The database URL, username, password and `JWT_SECRET` are injected via environment variables — locally via a git-ignored `application-local.properties`, and in production via Render's environment variable settings.
-- **New users can never self-assign a role.** The `role` field is always set server-side to `USER` on registration, regardless of what the client sends — preventing privilege escalation via the registration endpoint.
-- **Login lockout is time-bound and automatic.** After 5 failed attempts, an account is locked for 5 minutes; the lock clears itself once the window passes, with no manual intervention needed.
+- **No secrets in the repository.** Database URL, username, password and `JWT_SECRET` are injected through environment variables (a git-ignored `application-local.properties` locally, and Render's environment settings in production).
+- **No privilege escalation.** The role is always set to `USER` on the server during registration, whatever the client sends.
+- **No username enumeration.** Login failures always return the same generic message.
+- **Production-safe settings.** SQL logging is off and stack traces are never included in error responses.
 
 ## Running Locally
 
-1. Clone the repo and open it in your IDE:
-```bash
-git clone https://github.com/tarini-codes/spring-boot-login-demo.git
-```
-2. Create `src/main/resources/application-local.properties` with:
-```properties
-DB_URL=<your-postgres-jdbc-url>
-DB_USERNAME=<your-db-username>
-DB_PASSWORD=<your-db-password>
-JWT_SECRET=<a-32+-character-random-string>
-```
-3. Run with the `local` Spring profile active:
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-```
-4. Visit `http://localhost:8080/swagger-ui/index.html` to explore the API.
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/tarini-codes/spring-boot-jwt-rbac-api.git
+   ```
+2. Create `src/main/resources/application-local.properties` (git-ignored) with:
+   ```
+   DB_URL=<your-postgres-jdbc-url>
+   DB_USERNAME=<your-db-username>
+   DB_PASSWORD=<your-db-password>
+   JWT_SECRET=<a-random-string-of-at-least-32-characters>
+   ```
+3. Run the app:
+   ```bash
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+   ```
+4. Open http://localhost:8080/swagger-ui/index.html
 
-## What This Project Demonstrates
+## Known Limitations and Next Steps
 
-This started as a basic login/register demo and was incrementally hardened into a security-conscious REST API — covering the gap between "it works" and "it's safe to ship." Each stage (hashing → Spring Security → JWT → RBAC → validation → secrets management → rate limiting → documentation) was added and independently verified, both locally and in a live cloud deployment.
+This is a learning project, and I am improving it step by step. Things I plan to add next:
 
-## Screenshots
+- Automated tests
+- Persistent / distributed login lockout (currently in memory, so it resets when the server restarts)
+- Database migrations with Flyway
+- Refresh tokens and logout
 
-### API Documentation (Swagger UI)
-![Swagger UI Overview](screenshots/swagger-ui-overview.png)
+## What I Learned
 
-### Register
-**Successful registration (201 Created)**
-![Register Success](screenshots/register-success-201.png)
-
-**Duplicate username (409 Conflict)**
-![Register Duplicate](screenshots/register-duplicate-409.png)
-
-### Login
-**Successful login with JWT token (200 OK)**
-![Login Success](screenshots/login-success-200.png)
-
-**Wrong password (401 Unauthorized)**
-![Login Wrong Password](screenshots/login-wrong-password-401.png)
-
-**Unknown user (404 Not Found)**
-![Login User Not Found](screenshots/login-user-not-found-404.png)
-
-**Account locked after 5 failed attempts (423 Locked)**
-![Login Locked](screenshots/login-locked-423.png)
-
-### Protected Routes
-**Accessing profile without authentication (401 Unauthorized)**
-![Profile Unauthorized](screenshots/profile-unauthorized-401.png)
-
-**Admin dashboard access with valid ADMIN token (200 OK)**
-![Admin Dashboard Access](screenshots/admin-dashboard-access.png)
+I built this in stages: password hashing → Spring Security → JWT → role-based access → input validation → secrets management → brute-force protection → API documentation → deployment. Each stage was tested locally and then on the live cloud deployment.
