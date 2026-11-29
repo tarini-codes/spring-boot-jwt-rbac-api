@@ -9,35 +9,52 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LoginAttemptService {
 
     private static final int MAX_ATTEMPTS = 5;
-    private static final long LOCK_DURATION_MS = 5 * 60 * 1000;
+    private static final long LOCK_DURATION_MS = 5 * 60 * 1000L;     // 5 minute lock
+    private static final long ATTEMPT_WINDOW_MS = 15 * 60 * 1000L;
 
-    private final Map<String, Integer> attemptsCache = new ConcurrentHashMap<>();
-    private final Map<String, Long> lockCache = new ConcurrentHashMap<>();
+    private static class Attempt {
+        volatile int count;
+        volatile long windowStart;
+        volatile long lockedUntil;
+    }
+
+    private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
 
     public void loginFailed(String username) {
-        int attempts = attemptsCache.getOrDefault(username, 0) + 1;
-        attemptsCache.put(username, attempts);
+        long now = System.currentTimeMillis();
 
-        if (attempts >= MAX_ATTEMPTS) {
-            lockCache.put(username, System.currentTimeMillis() + LOCK_DURATION_MS);
-        }
+
+        attempts.compute(username, (key, attempt) -> {
+            boolean expired = attempt == null
+                    || now - attempt.windowStart > ATTEMPT_WINDOW_MS
+                    || (attempt.lockedUntil != 0 && now > attempt.lockedUntil);
+
+            if (expired) {
+                attempt = new Attempt();
+                attempt.windowStart = now;
+            }
+
+            attempt.count++;
+            if (attempt.count >= MAX_ATTEMPTS) {
+                attempt.lockedUntil = now + LOCK_DURATION_MS;
+            }
+            return attempt;
+        });
     }
 
     public void loginSucceeded(String username) {
-        attemptsCache.remove(username);
-        lockCache.remove(username);
+        attempts.remove(username);
     }
 
     public boolean isBlocked(String username) {
-        Long lockedUntil = lockCache.get(username);
+        Attempt attempt = attempts.get(username);
 
-        if (lockedUntil == null) {
+        if (attempt == null || attempt.lockedUntil == 0) {
             return false;
         }
 
-        if (System.currentTimeMillis() > lockedUntil) {
-            lockCache.remove(username);
-            attemptsCache.remove(username);
+        if (System.currentTimeMillis() > attempt.lockedUntil) {
+            attempts.remove(username, attempt); // lock khatam, safai
             return false;
         }
 
