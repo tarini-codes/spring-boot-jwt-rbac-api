@@ -125,11 +125,27 @@ src/main/java/com/example/logindemo/
 
 3. Open [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
+## Running Tests
+
+The project includes unit tests for `AuthController` (JUnit 5 and Mockito). They cover:
+
+- Registration: success (201) and duplicate username (409)
+- Registration always assigns the `USER` role, whatever the client sends
+- Login: success with JWT (200), wrong password (401) and locked account (423)
+
+Run them with:
+
+```
+./mvnw test -Dtest=AuthControllerTest
+```
+
+On Windows (PowerShell), use `.\mvnw test -Dtest=AuthControllerTest`.
+
 ## Known Limitations and Next Steps
 
 This is a learning project, and I am improving it step by step. Things I plan to add next:
 
-- Automated tests
+- - More tests: integration tests for the full API flow, plus tests for the JWT filter and the login lockout service
 - Persistent / distributed login lockout (currently in memory, so it resets when the server restarts)
 - Database migrations with Flyway
 - Refresh tokens and logout
