@@ -104,6 +104,27 @@ src/main/java/com/example/logindemo/
    ```
 4. Open http://localhost:8080/swagger-ui/index.html
 
+## Running with Docker
+
+1. Build the image:
+
+   ```
+   docker build -t spring-boot-jwt-rbac-api .
+   ```
+
+2. Run the container with your environment variables:
+
+   ```
+   docker run -p 8080:8080 \
+     -e DB_URL=<your-postgres-jdbc-url> \
+     -e DB_USERNAME=<your-db-username> \
+     -e DB_PASSWORD=<your-db-password> \
+     -e JWT_SECRET=<a-random-string-of-at-least-32-characters> \
+     spring-boot-jwt-rbac-api
+   ```
+
+3. Open [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+
 ## Known Limitations and Next Steps
 
 This is a learning project, and I am improving it step by step. Things I plan to add next:
