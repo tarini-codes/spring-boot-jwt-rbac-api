@@ -1,5 +1,7 @@
 # Spring Boot JWT RBAC API
 
+[![CI](https://github.com/tarini-codes/spring-boot-jwt-rbac-api/actions/workflows/ci.yml/badge.svg)](https://github.com/tarini-codes/spring-boot-jwt-rbac-api/actions/workflows/ci.yml)
+
 A secure REST API built with **Spring Boot 4** and **Java 21**, featuring JWT authentication, role-based access control (RBAC), input validation and brute-force protection.
 
 I started this as a basic login/register demo and improved it step by step into a security-focused backend. Every feature below is running in the live deployment.
